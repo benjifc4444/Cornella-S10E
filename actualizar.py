@@ -179,6 +179,8 @@ def construir_cal(jornadas, previo):
             pf, ph, ps = previo.get((h, a), ("", "", ""))
             fecha = m["fecha"] or pf
             hora = m["hora"] if m["fecha"] else ph
+            if re.match(r"^\d+-\d+$", ps) and pf and ph:
+                fecha, hora = pf, ph   # partido ya jugado con hora comprobada en la FCF: no se pisa
             if not fecha:
                 fallo(f"Falta la fecha del partido {NM[h]} - {NM[a]} (jornada {j})")
             if m["res"]:
@@ -257,7 +259,13 @@ def main():
     ap.add_argument("--web", help="archivo HTML local en lugar de descargar (pruebas)")
     ap.add_argument("--archivo", default=ARCHIVO)
     a = ap.parse_args()
-    pagina = open(a.web, encoding="utf-8").read() if a.web else descargar()
+    if a.web:
+        try:
+            pagina = open(a.web, encoding="utf-8", errors="replace").read()
+        except OSError:
+            fallo(f"No encuentro el archivo {a.web!r}. Sube calendario.html al repositorio.")
+    else:
+        pagina = descargar()
     src = open(a.archivo, encoding="utf-8").read()
     jornadas = leer_web(pagina)
     lineas, resultados = construir_cal(jornadas, cal_actual(src))
